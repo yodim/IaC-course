@@ -1,5 +1,5 @@
 ---
-# TP3, partie 1 : configuration de la VM de l'environnement dev.
+# TP3, partie 1 : configuration de la cible (VM du TP2, VM locale ou WSL).
 # Usage, depuis le dossier tp3 : ansible-playbook site.yml
 
 - name: Configuration de base
@@ -26,17 +26,20 @@
 
     # Autoriser SSH avant d'activer le pare-feu : dans l'ordre inverse,
     # Ansible perd sa connexion à la VM.
+    # Étiquette pare-feu : sur WSL seul, lancer avec --skip-tags pare-feu.
     - name: SSH autorisé dans le pare-feu
       community.general.ufw:
         rule: allow
         port: "22"
         proto: tcp
+      tags: pare-feu
 
     - name: Pare-feu actif, entrées refusées par défaut
       community.general.ufw:
         state: enabled
         direction: incoming
         default: deny
+      tags: pare-feu
 
 - name: Serveur PostgreSQL
   hosts: db

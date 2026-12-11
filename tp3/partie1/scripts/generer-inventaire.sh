@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Écrit inventory/hosts.yml à partir de la sortie public_ip de l'environnement dev.
+# Pour la VM du TP2 seulement : une autre cible s'écrit à la main (voir le README).
 # À lancer depuis le dossier tp3, après chaque redéploiement : l'IP change.
 # Usage : bash scripts/generer-inventaire.sh [dossier de l'environnement] [nom de l'hôte]
 set -euo pipefail
@@ -19,6 +20,7 @@ all:
       hosts:
         ${HOTE}:
           ansible_host: ${IP}
+          ansible_user: azureuser
 FIN
 
 echo "Inventaire écrit : ${HOTE} -> ${IP}"

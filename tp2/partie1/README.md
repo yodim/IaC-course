@@ -215,7 +215,6 @@ Chaque groupe rend un rapport en PDF, de 3 à 5 pages avec les captures. Il expl
 
 Un `README.md` dans le dossier `tp2` est souhaitable.
 
-
 ## À pousser dans le dépôt du groupe
 
 ```text
@@ -233,7 +232,3 @@ tp2/
 ```
 
 Aucun fichier d'état, aucun plan, aucune clé privée, aucune clé d'accès AWS.
-
-## Question de réflexion
-
-Que se passe-t-il si deux membres du groupe lancent `terraform apply` en même temps, chacun avec son propre fichier d'état ?

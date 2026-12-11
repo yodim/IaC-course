@@ -108,12 +108,3 @@ Comparez le `PLAY RECAP` des deux exécutions, en particulier la valeur de `chan
 ## Étape 4 : bilan
 
 Remplissez `comparaison.md` avec vos mesures pour les lignes « À la main » et « Script ». Pour la colonne « Temps », estimez le temps qu'il faudrait pour faire votre partie sur 20 serveurs, pas sur un seul. La ligne « Playbook Ansible » se remplit avec toute la classe, à partir de la démonstration. La colonne la plus importante est celle de la deuxième exécution.
-
-## Pour la séance 2
-
-- Installer WSL2 avec Ubuntu (sous Windows).
-- Installer VS Code et Git.
-- Installer Terraform, Ansible et Azure CLI dans WSL.
-- Avoir un compte GitHub, et créer le dépôt du groupe.
-- Activer Azure for Students avec votre adresse de l'école.
-- Vérifier : `terraform -version` et `az login`.

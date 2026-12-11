@@ -1,0 +1,73 @@
+---
+# TP3, partie 1 : configuration de la cible (VM du TP2, VM locale ou WSL).
+# Usage, depuis le dossier tp3 : ansible-playbook site.yml
+
+- name: Configuration de base
+  hosts: all
+  become: true
+  tasks:
+    # À compléter, dans l'ordre :
+    # 1. Paquets de base (variable base_packages)
+    # 2. Groupe admins
+    # 3. Un compte par membre (variable admins), membre du groupe admins
+
+    - name: Clé SSH de chaque membre
+      ansible.posix.authorized_key:
+        user: "{{ item }}"
+        key: "{{ lookup('ansible.builtin.file', 'cles/' ~ item ~ '.pub') }}"
+      loop: "{{ admins }}"
+
+    - name: Accès sudo sans mot de passe pour le groupe admins
+      ansible.builtin.copy:
+        content: "%admins ALL=(ALL) NOPASSWD:ALL\n"
+        dest: /etc/sudoers.d/90-admins
+        mode: "0440"
+        validate: visudo -cf %s
+
+    # Autoriser SSH avant d'activer le pare-feu : dans l'ordre inverse,
+    # Ansible perd sa connexion à la VM.
+    # Étiquette pare-feu : sur WSL seul, lancer avec --skip-tags pare-feu.
+    - name: SSH autorisé dans le pare-feu
+      community.general.ufw:
+        rule: allow
+        port: "22"
+        proto: tcp
+      tags: pare-feu
+
+    - name: Pare-feu actif, entrées refusées par défaut
+      community.general.ufw:
+        state: enabled
+        direction: incoming
+        default: deny
+      tags: pare-feu
+
+- name: Serveur PostgreSQL
+  hosts: db
+  become: true
+  tasks:
+    - name: PostgreSQL et pilote Python installés
+      ansible.builtin.apt:
+        name: [postgresql, python3-psycopg2]
+
+    # À compléter :
+    # - fichier de configuration écrit à partir de templates/tp3.conf.j2,
+    #   qui notifie un handler de redémarrage de PostgreSQL (voir le cours)
+    # - service PostgreSQL démarré et activé
+
+    - name: Utilisateur de l'application
+      community.postgresql.postgresql_user:
+        name: "{{ pg_app_user }}"
+        password: "{{ pg_app_password }}"
+      become: true
+      become_user: postgres
+      no_log: true
+
+    - name: Base de l'application
+      community.postgresql.postgresql_db:
+        name: "{{ pg_app_db }}"
+        owner: "{{ pg_app_user }}"
+      become: true
+      become_user: postgres
+
+  # À compléter : le handler qui redémarre PostgreSQL
+  # handlers:

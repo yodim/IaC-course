@@ -1,0 +1,8 @@
+pg_version: "16"
+pg_listen_addresses: localhost
+pg_max_connections: 50
+
+pg_app_db: tp3
+pg_app_user: tp3
+# Provisoire : ce mot de passe sera chiffré avec Ansible Vault en séance 5
+pg_app_password: "Tp3-ChangeMoi-2026"

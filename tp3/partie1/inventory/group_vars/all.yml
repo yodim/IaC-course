@@ -1,0 +1,12 @@
+# Paquets installés sur toutes les machines
+base_packages:
+  - acl
+  - curl
+  - htop
+  - ufw
+
+# Un compte par membre du groupe ; clé publique dans files/cles/<nom>.pub
+# À remplacer par les prénoms des membres du groupe
+admins:
+  - amina
+  - karim

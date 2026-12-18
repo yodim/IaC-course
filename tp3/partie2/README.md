@@ -129,6 +129,7 @@ Le mot de passe de la base passe dans `inventory/group_vars/all/vault.yml`, chif
 ```yaml
 # vars.yml
 postgres_db_password: "{{ vault_db_password }}"
+app_db_password: "{{ postgres_db_password }}"   # transmis au rôle app (étape 4)
 
 # vault.yml, avant chiffrement
 vault_db_password: "<mot de passe choisi par le groupe>"
@@ -162,9 +163,13 @@ Ajouter à `.gitignore` :
 
 Un seul mot de passe de Vault par groupe, partagé par un autre canal que le dépôt. Sans lui, personne ne peut lancer le playbook.
 
+Le nom de la base et l'utilisateur sont eux aussi définis une seule fois dans `vars.yml`, puis transmis au rôle `app` de la même façon.
+
+Supprimez ensuite `inventory/group_vars/all.yml` et `inventory/group_vars/db.yml` de la séance 4 : leurs variables sont passées dans les rôles et dans `group_vars/all/`, et `db.yml` contient encore le mot de passe en clair.
+
 ## Étape 4 : le rôle app
 
-Tâches à écrire dans `roles/app/tasks/main.yml` : un compte système pour l'application, son dossier, un environnement Python avec Streamlit, le code (`app.py` fourni), un fichier d'environnement avec les paramètres de connexion, une unité systemd, puis le service démarré et activé.
+Tâches à écrire dans `roles/app/tasks/main.yml` : le paquet `python3-venv` (sans lui, `python3 -m venv` échoue sur Ubuntu 24.04), un compte système pour l'application, son dossier, un environnement Python avec Streamlit, le code (`app.py` fourni), un fichier d'environnement avec les paramètres de connexion, une unité systemd, puis le service démarré et activé.
 
 Extrait :
 
@@ -192,6 +197,12 @@ Extrait :
     daemon_reload: true
 ```
 
+À écrire aussi :
+
+- le handler `Redémarrer l'application`, dans `roles/app/handlers/main.yml`, notifié par les tâches qui modifient l'application ;
+- le modèle `roles/app/templates/app.env.j2`, avec les quatre variables `PGHOST`, `PGDATABASE`, `PGUSER` et `PGPASSWORD` ;
+- les valeurs par défaut du rôle (`app_user`, `app_dir`, `app_env_file`, `app_service`, `app_python_packages`...).
+
 Extrait du modèle d'unité systemd, `roles/app/templates/tp3-app.service.j2` :
 
 ```ini
@@ -202,6 +213,8 @@ ExecStart={{ app_dir }}/venv/bin/streamlit \
   run app.py --server.address 127.0.0.1
 ```
 
+L'unité complète a aussi une section `[Unit]` (description, `After=postgresql.service`) et une section `[Install]` avec `WantedBy=multi-user.target` : sans elle, `enabled: true` échoue.
+
 À retenir :
 
 - `app_python_packages` : versions figées dans `defaults`, par exemple `streamlit==1.67.0` et `psycopg[binary]==3.3.8` ;
@@ -211,7 +224,7 @@ ExecStart={{ app_dir }}/venv/bin/streamlit \
 
 ## Étape 5 : données et tableau de bord
 
-Dans le rôle `postgres`, un fichier de tâches `donnees.yml` copie `mesures.csv` sur la VM, crée la table `mesures` (colonnes `jour date`, `ville text`, `temperature numeric(4,1)`), puis charge les données une seule fois.
+Dans le rôle `postgres`, un fichier de tâches `donnees.yml` copie `mesures.csv` sur la VM, crée la table `mesures` (colonnes `jour date`, `ville text`, `temperature numeric(4,1)`), puis charge les données une seule fois. Le propriétaire de la table est l'utilisateur de l'application (`owner: "{{ postgres_db_user }}"`) : sinon, le tableau de bord n'a pas le droit de la lire.
 
 Extrait de `roles/postgres/tasks/donnees.yml` :
 
@@ -234,6 +247,14 @@ Extrait de `roles/postgres/tasks/donnees.yml` :
   become: true
   become_user: postgres
   when: postgres_mesures.query_result[0].n == 0
+```
+
+Un rôle n'exécute que son fichier `tasks/main.yml` : importez `donnees.yml` à la fin de `roles/postgres/tasks/main.yml`.
+
+```yaml
+- name: Données d'exemple
+  ansible.builtin.import_tasks: donnees.yml
+  tags: donnees
 ```
 
 Pour ouvrir le tableau de bord dans le navigateur du poste, passer par un tunnel SSH, avec le compte de connexion de l'inventaire :

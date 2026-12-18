@@ -4,7 +4,9 @@ Séance 5.
 
 ## Objectif
 
-Réorganiser le playbook de la séance 4 en trois rôles (`common`, `postgres`, `app`), chiffrer le mot de passe de la base avec Ansible Vault, ajouter un tableau de bord Streamlit alimenté par PostgreSQL, puis recréer tout l'environnement dev avec une seule commande.
+Réorganiser le playbook de la séance 4 en trois rôles (`common`, `postgres`, `app`), chiffrer le mot de passe de la base avec Ansible Vault, ajouter un tableau de bord Streamlit alimenté par PostgreSQL, puis tout reconstruire avec une seule commande.
+
+Le TP se fait sur la cible choisie en séance 4 : VM du TP2, VM locale ou serveur sur site, ou WSL en dernier recours. Seuls le point de départ, le tunnel de l'étape 5 et l'étape 6 changent d'une cible à l'autre.
 
 ## Déroulement
 
@@ -22,8 +24,8 @@ Réorganiser le playbook de la séance 4 en trois rôles (`common`, `postgres`, 
 | Élément | Contenu | À faire |
 | --- | --- | --- |
 | `requirements.yml` | Collections Ansible nécessaires | Le copier dans `tp3` |
-| `inventory/hosts.yml` | Exemple d'inventaire : une VM dans les groupes `db` et `app` | À relire |
-| `scripts/generer-inventaire.sh` | Nouvelle version, avec les groupes `db` et `app` | Remplacer l'ancienne version |
+| `inventory/hosts.yml` | Exemple d'inventaire : une machine dans les groupes `db` et `app` | À relire |
+| `scripts/generer-inventaire.sh` | Nouvelle version, avec les groupes `db` et `app` | VM du TP2 : remplacer l'ancienne version |
 | `scripts/deployer.sh` | Squelette du script de déploiement | Le compléter (étape 6) |
 | `fichiers-fournis/app.py` | Tableau de bord Streamlit | Le placer dans `roles/app/files/` |
 | `fichiers-fournis/mesures.csv` | Données d'exemple fictives | Les placer dans `roles/postgres/files/` |
@@ -38,12 +40,28 @@ cp ~/IaC-course/tp3/partie2/scripts/*.sh scripts/
 
 ## Point de départ
 
-Redéployez dev, régénérez l'inventaire et relancez le playbook de la séance 4 :
+Retrouvez la cible de la séance 4, configurée par le playbook de la séance 4.
+
+VM du TP2 : redéployez dev, régénérez l'inventaire avec la nouvelle version du script, puis relancez le playbook.
 
 ```bash
 terraform -chdir=../tp2/envs/dev apply
 bash scripts/generer-inventaire.sh
 ansible-playbook site.yml
+```
+
+VM locale, serveur sur site ou WSL : ajoutez le groupe `app` à votre `inventory/hosts.yml`, avec la même machine que dans `db`, puis relancez le playbook (`-K --skip-tags pare-feu` sur WSL seul) :
+
+```yaml
+  children:
+    db:
+      hosts:
+        vm-locale:
+          ansible_host: 192.168.1.50
+          ansible_user: mehdi
+    app:
+      hosts:
+        vm-locale:
 ```
 
 ## Étape 1 : créer les rôles
@@ -55,7 +73,7 @@ ansible-galaxy role init roles/app
 ansible-galaxy collection install -r requirements.yml
 ```
 
-L'inventaire place maintenant la VM dans deux groupes, `db` et `app` (voir `inventory/hosts.yml`).
+L'inventaire place maintenant la machine dans deux groupes, `db` et `app` (voir `inventory/hosts.yml`).
 
 Arborescence cible :
 
@@ -89,6 +107,7 @@ tp3/
 - Les variables sont préfixées par le nom du rôle.
 - Les valeurs par défaut vont dans `defaults/main.yml` du rôle ; les valeurs propres au groupe restent dans l'inventaire, dans `inventory/group_vars/all/`.
 - `site.yml` applique `common` sur tous les hôtes, `postgres` sur le groupe `db` et `app` sur le groupe `app`.
+- Les deux tâches du pare-feu gardent leur étiquette `pare-feu` dans `roles/common/tasks/main.yml` : sur WSL seul, on continue de les sauter.
 
 Résultat attendu :
 
@@ -186,7 +205,7 @@ ExecStart={{ app_dir }}/venv/bin/streamlit \
 À retenir :
 
 - `app_python_packages` : versions figées dans `defaults`, par exemple `streamlit==1.67.0` et `psycopg[binary]==3.3.8` ;
-- `127.0.0.1` : l'application n'écoute que sur la VM ;
+- `127.0.0.1` : l'application n'écoute que sur la machine elle-même ;
 - `diff: false` : le mot de passe n'apparaît pas dans le diff ;
 - l'application lit `PGHOST`, `PGDATABASE`, `PGUSER` et `PGPASSWORD` dans son fichier d'environnement.
 
@@ -217,22 +236,28 @@ Extrait de `roles/postgres/tasks/donnees.yml` :
   when: postgres_mesures.query_result[0].n == 0
 ```
 
-Pour ouvrir le tableau de bord dans le navigateur du poste, passer par un tunnel SSH :
+Pour ouvrir le tableau de bord dans le navigateur du poste, passer par un tunnel SSH, avec le compte de connexion de l'inventaire :
 
 ```bash
-ssh -L 8501:localhost:8501 azureuser@<ip>
+ssh -L 8501:localhost:8501 azureuser@<ip>    # VM du TP2 ; <compte>@<ip> pour une VM locale
 # puis http://localhost:8501
 ```
 
+Sur WSL seul, pas de tunnel : `http://localhost:8501` s'ouvre directement dans le navigateur de Windows.
+
 ## Étape 6 : tout redéployer
 
-Complétez `scripts/deployer.sh` : Terraform, inventaire, attente de SSH, puis les trois rôles. Ensuite :
+Complétez `scripts/deployer.sh` : Terraform, inventaire, attente de SSH, puis les trois rôles. Avec l'argument `local`, le script saute Terraform et l'inventaire, et configure la machine déjà décrite dans `inventory/hosts.yml`.
+
+VM du TP2 :
 
 1. `terraform -chdir=../tp2/envs/dev destroy` : la VM disparaît, le stockage de l'état reste.
 2. `bash scripts/deployer.sh dev` : tout est recréé.
 3. Ouvrir le tunnel, puis le tableau de bord. Aucune action manuelle sur la VM.
 4. `bash scripts/deployer.sh dev` à nouveau : Terraform affiche `No changes`, Ansible `changed=0`.
-5. En fin de séance : `terraform destroy`, en gardant le compte de stockage de l'état.
+5. En fin de séance : `terraform destroy`, en gardant le stockage de l'état.
+
+VM locale ou serveur sur site : Terraform ne recrée pas cette machine. Si vous avez un instantané de la machine pris avant tout playbook (Ubuntu installé, clé copiée, sudo réglé), restaurez-le, puis lancez `bash scripts/deployer.sh local` : tout est reconfiguré. Sinon, lancez le script deux fois et vérifiez `changed=0` à la seconde exécution. Sur WSL seul, ajoutez `-K --skip-tags pare-feu` à la commande `ansible-playbook` du script.
 
 Question : le script applique le plan de Terraform sans demander de confirmation. Pourquoi est-ce acceptable en dev, et pas en production ?
 
